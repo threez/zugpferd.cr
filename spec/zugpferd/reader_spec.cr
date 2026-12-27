@@ -79,7 +79,8 @@ describe Zugpferd::Reader do
     end
 
     it "round-trips invoice notes" do
-      invoice = Zugpferd::Invoice.build(Zugpferd::Profile::MINIMUM) do |inv|
+      # the XSD of MINIMUM does not allow notes
+      invoice = Zugpferd::Invoice.build(Zugpferd::Profile::BASIC_WL) do |inv|
         inv.document = Zugpferd::ExchangedDocument.new(
           id: "NOTE-1", issue_date: Time.utc(2025, 3, 1),
           notes: ["First note", "Second note"])

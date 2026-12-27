@@ -98,11 +98,9 @@ module SpecHelper
     invoice.document = Zugpferd::ExchangedDocument.new(id: "INV-002", issue_date: Time.utc(2025, 1, 15),
       notes: ["A <note> & more"], buyer_reference: "04011000-12345-34")
     invoice.buyer_order_reference = "PO-1"
-    if profile.at_least?(Zugpferd::Profile::BASIC_WL)
-      invoice.contract_reference = "C-1"
-      invoice.despatch_advice_reference = "D-1"
-      invoice.delivery_date = Time.utc(2025, 1, 15)
-    end
+    invoice.contract_reference = "C-1"
+    invoice.despatch_advice_reference = "D-1"
+    invoice.delivery_date = Time.utc(2025, 1, 15)
 
     {invoice.seller, invoice.buyer}.each_with_index do |party, i|
       party.global_id = "4000001123452"

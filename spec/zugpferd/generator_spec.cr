@@ -105,10 +105,11 @@ describe Zugpferd::Generator do
         tax_total_amount: s.tax_total_amount,
         grand_total_amount: s.grand_total_amount,
         due_payable_amount: s.due_payable_amount,
+        payment_means_code: "58",
         payee_name: "Max Mustermann"
       )
-      # BASIC_WL+ is required — MINIMUM profile suppresses payment means
-      invoice = SpecHelper.minimal_invoice(Zugpferd::Profile::BASIC_WL)
+      # EN16931+ is required — the XSDs of the lower profiles do not allow the name
+      invoice = SpecHelper.minimal_invoice(Zugpferd::Profile::EN16931)
       invoice.settlement = settlement
       xml_str = invoice.to_xml
       xml_str.should contain("PayeePartyCreditorFinancialAccount")
@@ -174,6 +175,24 @@ describe Zugpferd::Generator do
       XML.parse(xml).xpath_nodes("//*[local-name() = '#{name}']").each do |node|
         names = node.children.select(&.element?).map(&.name)
         (names & ["ActualAmount", "ReasonCode", "Reason"]).should eq(["ActualAmount", "ReasonCode", "Reason"] & names)
+      end
+    end
+  end
+
+  it "omits elements that the profile does not allow" do
+    elements = {
+      "IncludedNote"                     => Zugpferd::Profile::BASIC_WL,
+      "ContractReferencedDocument"       => Zugpferd::Profile::BASIC_WL,
+      "ActualDeliverySupplyChainEvent"   => Zugpferd::Profile::BASIC_WL,
+      "DespatchAdviceReferencedDocument" => Zugpferd::Profile::BASIC_WL,
+      "DefinedTradeContact"              => Zugpferd::Profile::EN16931,
+      "SellerAssignedID"                 => Zugpferd::Profile::EN16931,
+      "BuyerAssignedID"                  => Zugpferd::Profile::EN16931,
+    }
+    Zugpferd::Profile.each do |profile|
+      xml = SpecHelper.full_invoice(profile).to_xml
+      elements.each do |name, minimum|
+        xml.includes?("<ram:#{name}>").should eq(profile.at_least?(minimum)), "#{name} in #{profile}"
       end
     end
   end

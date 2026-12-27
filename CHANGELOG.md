@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `-1.00`).
 - Allowances and charges with a reason were invalid, because the reason was
   written before the amount.
+- Elements that the XSD of the profile does not allow made the XML invalid. They
+  are now omitted: notes, the global ID of a party, the contract reference and
+  the delivery data for `MINIMUM`; contact, BIC, account name, and the description
+  and article numbers of a line below `EN16931`.
 
 ## [0.1.3] - 2026-10-11
 

@@ -17,11 +17,11 @@ module Zugpferd
     # IBAN of the payee's bank account (BT-84). Emitted only for BASIC_WL and above.
     property payee_iban : String?
 
-    # BIC/SWIFT code of the payee's bank (BT-85). Emitted only for BASIC_WL and above.
+    # BIC/SWIFT code of the payee's bank (BT-86). Emitted only for EN16931 and above.
     property payee_bic : String?
 
-    # Name on the payee's bank account (BT-86), if different from the seller name.
-    # Emitted only for BASIC_WL and above.
+    # Name on the payee's bank account (BT-85), if different from the seller name.
+    # Emitted only for EN16931 and above.
     property payee_name : String?
 
     # Payment due date (BT-9). Required when `payment_terms_note` is absent (BR-CO-25).
