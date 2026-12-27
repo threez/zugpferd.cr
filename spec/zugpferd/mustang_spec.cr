@@ -5,6 +5,17 @@ require "../../src/zugpferd/pdf"
 # Set MUSTANG_JAR=/path/to/Mustang-CLI-X.Y.Z.jar to enable.
 # Run via: make test-integration
 describe "Mustang external validation" do
+  describe "generated invoices with all optional fields" do
+    Zugpferd::Profile.each do |profile|
+      it "#{profile} invoice passes Mustang validation" do
+        pending! "MUSTANG_JAR not set or java not available" unless MustangValidator.available?
+        result = MustangValidator.validate(SpecHelper.full_invoice(profile).to_xml)
+        result.errors.each { |err| fail err } unless result.valid
+        result.valid.should be_true
+      end
+    end
+  end
+
   describe "generated invoices" do
     Zugpferd::Profile.each do |profile|
       next if profile == Zugpferd::Profile::XRECHNUNG # no minimal fixture yet

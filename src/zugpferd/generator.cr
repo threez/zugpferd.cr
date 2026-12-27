@@ -8,6 +8,8 @@ module Zugpferd
     QDT = "urn:un:unece:uncefact:data:standard:QualifiedDataType:100"
     XSI = "http://www.w3.org/2001/XMLSchema-instance"
 
+    XRECHNUNG_BUSINESS_PROCESS = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
+
     def initialize(@invoice : Invoice)
     end
 
@@ -30,6 +32,12 @@ module Zugpferd
 
     private def emit_exchanged_document_context(xml : XML::Builder)
       xml.element("rsm:ExchangedDocumentContext") do
+        # XRechnung requires the business process (BT-23)
+        if @invoice.profile.xrechnung?
+          xml.element("ram:BusinessProcessSpecifiedDocumentContextParameter") do
+            xml.element("ram:ID") { xml.text XRECHNUNG_BUSINESS_PROCESS }
+          end
+        end
         xml.element("ram:GuidelineSpecifiedDocumentContextParameter") do
           xml.element("ram:ID") { xml.text @invoice.profile.guideline_id }
         end

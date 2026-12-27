@@ -298,4 +298,15 @@ describe Zugpferd::Reader do
       end
     end
   end
+
+  describe ".parse_profile with other versions" do
+    it "prefers the specific profile to the EN 16931 prefix" do
+      {
+        "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3" => Zugpferd::Profile::XRECHNUNG,
+        "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.1"      => Zugpferd::Profile::XRECHNUNG,
+        "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"             => Zugpferd::Profile::EXTENDED,
+        "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"                 => Zugpferd::Profile::BASIC,
+      }.each { |uri, profile| Zugpferd::Reader.parse_profile(uri).should eq(profile) }
+    end
+  end
 end

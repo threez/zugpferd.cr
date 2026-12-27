@@ -20,7 +20,7 @@ module Zugpferd
     BASIC     # urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic
     EN16931   # urn:cen.eu:en16931:2017 (also called COMFORT)
     EXTENDED  # urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended
-    XRECHNUNG # urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_3.0
+    XRECHNUNG # urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0
 
     # Returns `true` if this profile is at least as permissive as *other*.
     # Used throughout the generator and validator to gate optional fields;
@@ -43,7 +43,7 @@ module Zugpferd
       in BASIC     then "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic"
       in EN16931   then "urn:cen.eu:en16931:2017"
       in EXTENDED  then "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended"
-      in XRECHNUNG then "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_3.0"
+      in XRECHNUNG then "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
       end
     end
   end

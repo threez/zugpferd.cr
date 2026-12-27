@@ -22,10 +22,11 @@ module Zugpferd
       when .includes?("minimum")   then Profile::MINIMUM
       when .includes?("basicwl")   then Profile::BASIC_WL
       when .includes?("basic")     then Profile::BASIC
-      when .includes?("en16931")   then Profile::EN16931
       when .includes?("extended")  then Profile::EXTENDED
       when .includes?("xrechnung") then Profile::XRECHNUNG
-      else                              raise ParseError.new("Unknown ZUGFeRD profile URI: #{uri}", field: "ram:ID")
+        # last, because the URIs of the other profiles start with it
+      when .includes?("en16931") then Profile::EN16931
+      else                            raise ParseError.new("Unknown ZUGFeRD profile URI: #{uri}", field: "ram:ID")
       end
     end
 
