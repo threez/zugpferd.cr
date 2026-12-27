@@ -105,10 +105,11 @@ describe Zugpferd::Generator do
         tax_total_amount: s.tax_total_amount,
         grand_total_amount: s.grand_total_amount,
         due_payable_amount: s.due_payable_amount,
+        payment_means_code: "58",
         payee_name: "Max Mustermann"
       )
-      # BASIC_WL+ is required — MINIMUM profile suppresses payment means
-      invoice = SpecHelper.minimal_invoice(Zugpferd::Profile::BASIC_WL)
+      # EN16931+ is required — the XSDs of the lower profiles do not allow the name
+      invoice = SpecHelper.minimal_invoice(Zugpferd::Profile::EN16931)
       invoice.settlement = settlement
       xml_str = invoice.to_xml
       xml_str.should contain("PayeePartyCreditorFinancialAccount")
@@ -138,6 +139,61 @@ describe Zugpferd::Generator do
       xml_str.should contain("GrossPriceProductTradePrice")
       xml_str.should contain("AppliedTradeAllowanceCharge")
       xml_str.should contain("Discount")
+    end
+  end
+
+  describe "amounts" do
+    it "does not group digits" do
+      Zugpferd.format_amount(BigDecimal.new("1234567.8")).should eq("1234567.80")
+      Zugpferd.format_amount(BigDecimal.new("1000"), 4).should eq("1000.0000")
+
+      xml = SpecHelper.full_invoice(Zugpferd::Profile::EN16931).to_xml
+      xml.should contain("<ram:GrandTotalAmount>1463.11</ram:GrandTotalAmount>")
+      xml.should contain(">1000.0000</ram:BilledQuantity>")
+    end
+
+    it "rounds half away from zero" do
+      Zugpferd.format_amount(BigDecimal.new("1.005")).should eq("1.01")
+      Zugpferd.format_amount(BigDecimal.new("1.015")).should eq("1.02")
+      Zugpferd.format_amount(BigDecimal.new("-1.005")).should eq("-1.01")
+      Zugpferd.format_amount(BigDecimal.new("-0.001")).should eq("0.00")
+    end
+
+    it "keeps the decimals of unit prices" do
+      invoice = SpecHelper.full_invoice(Zugpferd::Profile::EN16931)
+      xml = invoice.to_xml
+      xml.should contain("<ram:ChargeAmount>1.2345</ram:ChargeAmount>")
+      xml.should contain("<ram:ChargeAmount>1.50</ram:ChargeAmount>")
+      xml.should contain("<ram:ActualAmount>0.2655</ram:ActualAmount>")
+      Zugpferd::Reader.from_xml(xml).line_items.first.line_total.should eq(BigDecimal.new("1234.5"))
+    end
+  end
+
+  it "emits the amount of an allowance or charge before its reason" do
+    xml = SpecHelper.full_invoice(Zugpferd::Profile::EXTENDED).to_xml
+    {"AppliedTradeAllowanceCharge", "SpecifiedTradeAllowanceCharge"}.each do |name|
+      XML.parse(xml).xpath_nodes("//*[local-name() = '#{name}']").each do |node|
+        names = node.children.select(&.element?).map(&.name)
+        (names & ["ActualAmount", "ReasonCode", "Reason"]).should eq(["ActualAmount", "ReasonCode", "Reason"] & names)
+      end
+    end
+  end
+
+  it "omits elements that the profile does not allow" do
+    elements = {
+      "IncludedNote"                     => Zugpferd::Profile::BASIC_WL,
+      "ContractReferencedDocument"       => Zugpferd::Profile::BASIC_WL,
+      "ActualDeliverySupplyChainEvent"   => Zugpferd::Profile::BASIC_WL,
+      "DespatchAdviceReferencedDocument" => Zugpferd::Profile::BASIC_WL,
+      "DefinedTradeContact"              => Zugpferd::Profile::EN16931,
+      "SellerAssignedID"                 => Zugpferd::Profile::EN16931,
+      "BuyerAssignedID"                  => Zugpferd::Profile::EN16931,
+    }
+    Zugpferd::Profile.each do |profile|
+      xml = SpecHelper.full_invoice(profile).to_xml
+      elements.each do |name, minimum|
+        xml.includes?("<ram:#{name}>").should eq(profile.at_least?(minimum)), "#{name} in #{profile}"
+      end
     end
   end
 end

@@ -50,7 +50,7 @@ require "../zugpferd"
 
           # Factur-X XMP extension: schema declaration + invoice metadata
           LibHaru.add_pdfa_xmp_extension(doc, facturx_schema_xmp)
-          LibHaru.add_pdfa_xmp_extension(doc, facturx_data_xmp)
+          LibHaru.add_pdfa_xmp_extension(doc, facturx_data_xmp(conformance_level(xml)))
 
           # Attach the ZUGFeRD XML with AFRelationship=Alternative (spec requirement)
           ef = LibHaru.attach_file(doc, xml_tmp.path)
@@ -107,13 +107,30 @@ require "../zugpferd"
         "</rdf:Description>"
       end
 
+      # The conformance level has to match the profile of the embedded invoice.
+      private def self.conformance_level(xml : String) : String
+        id = XML.parse(xml).xpath_node("//*[local-name() = 'GuidelineSpecifiedDocumentContextParameter']/*[local-name() = 'ID']")
+        return "EN 16931" unless id
+
+        case Reader.parse_profile(id.content.strip)
+        in .minimum?   then "MINIMUM"
+        in .basic_wl?  then "BASIC WL"
+        in .basic?     then "BASIC"
+        in .en16931?   then "EN 16931"
+        in .extended?  then "EXTENDED"
+        in .xrechnung? then "XRECHNUNG"
+        end
+      rescue ParseError
+        "EN 16931"
+      end
+
       # Factur-X XMP invoice metadata block.
-      private def self.facturx_data_xmp : String
+      private def self.facturx_data_xmp(level : String) : String
         "<rdf:Description xmlns:fx=\"urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#\" rdf:about=\"\">" \
         "  <fx:DocumentType>INVOICE</fx:DocumentType>" \
         "  <fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>" \
         "  <fx:Version>1.0</fx:Version>" \
-        "  <fx:ConformanceLevel>EN 16931</fx:ConformanceLevel>" \
+        "  <fx:ConformanceLevel>#{level}</fx:ConformanceLevel>" \
         "</rdf:Description>"
       end
     end

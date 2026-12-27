@@ -22,10 +22,11 @@ module Zugpferd
       when .includes?("minimum")   then Profile::MINIMUM
       when .includes?("basicwl")   then Profile::BASIC_WL
       when .includes?("basic")     then Profile::BASIC
-      when .includes?("en16931")   then Profile::EN16931
       when .includes?("extended")  then Profile::EXTENDED
       when .includes?("xrechnung") then Profile::XRECHNUNG
-      else                              raise ParseError.new("Unknown ZUGFeRD profile URI: #{uri}", field: "ram:ID")
+        # last, because the URIs of the other profiles start with it
+      when .includes?("en16931") then Profile::EN16931
+      else                            raise ParseError.new("Unknown ZUGFeRD profile URI: #{uri}", field: "ram:ID")
       end
     end
 
@@ -37,7 +38,7 @@ module Zugpferd
     # ── Orchestration ─────────────────────────────────────────────────────────
 
     def read : Invoice
-      doc = XML.parse(@xml)
+      doc = parse_xml
       root = doc.first_element_child ||
              raise ParseError.new("XML document has no root element")
 
@@ -112,6 +113,12 @@ module Zugpferd
         despatch_advice_reference: despatch_ref,
         delivery_date: delivery_date
       )
+    end
+
+    private def parse_xml : XML::Node
+      XML.parse(@xml)
+    rescue ex : XML::Error
+      raise ParseError.new("The XML cannot be parsed: #{ex.message}")
     end
 
     # ── Section Parsers ───────────────────────────────────────────────────────
@@ -239,7 +246,7 @@ module Zugpferd
       charge = false
       if ci = find_child(node, "ChargeIndicator")
         if ind = find_child(ci, "Indicator")
-          charge = ind.content.strip == "true"
+          charge = ind.content.strip.in?("true", "1")
         end
       end
 
@@ -269,7 +276,9 @@ module Zugpferd
     private def parse_line_item(node : XML::Node) : SupplyChainTradeLineItem
       # AssociatedDocumentLineDocument
       assoc = require_child(node, "AssociatedDocumentLineDocument")
-      position = require_child_text(assoc, "LineID").to_i
+      line_id = require_child_text(assoc, "LineID")
+      position = line_id.to_i? ||
+                 raise ParseError.new("LineID is not an integer: #{line_id}", field: "LineID")
       line_note = nil
       if note_node = find_child(assoc, "IncludedNote")
         line_note = child_text(note_node, "Content")
@@ -303,7 +312,7 @@ module Zugpferd
       unit_code = "C62"
       if delivery = find_child(node, "SpecifiedLineTradeDelivery")
         if bq = find_child(delivery, "BilledQuantity")
-          billed_qty = BigDecimal.new(bq.content.strip)
+          billed_qty = parse_decimal(bq.content.strip, "BilledQuantity")
           unit_code = bq["unitCode"]? || "C62"
         end
       end
@@ -446,11 +455,19 @@ module Zugpferd
 
     private def child_amount(parent : XML::Node, local : String) : MonetaryAmount?
       txt = child_text(parent, local) || return
-      BigDecimal.new(txt)
+      parse_decimal(txt, local)
     end
 
     private def require_child_amount(parent : XML::Node, local : String) : MonetaryAmount
-      BigDecimal.new(require_child_text(parent, local))
+      parse_decimal(require_child_text(parent, local), local)
+    end
+
+    # Accepts the format of xs:decimal, which has no exponent.
+    private def parse_decimal(text : String, local : String) : MonetaryAmount
+      unless text.matches?(/\A[+-]?(\d+(\.\d*)?|\.\d+)\z/)
+        raise ParseError.new("Invalid decimal in <#{local}>: #{text}", field: local)
+      end
+      BigDecimal.new(text)
     end
 
     # Parses a <udt:DateTimeString format="102">YYYYMMDD</udt:DateTimeString>
@@ -460,7 +477,11 @@ module Zugpferd
       dts = find_child(wrapper, "DateTimeString") || return
       t = dts.content.strip
       return if t.empty?
-      Time.parse(t, "%Y%m%d", Time::Location::UTC)
+      begin
+        Time.parse(t, "%Y%m%d", Time::Location::UTC)
+      rescue Time::Format::Error | ArgumentError
+        raise ParseError.new("Invalid date in <#{wrapper_local}>: #{t}", field: wrapper_local)
+      end
     end
 
     private def presence(s : String?) : String?

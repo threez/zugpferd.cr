@@ -8,6 +8,8 @@ module Zugpferd
     QDT = "urn:un:unece:uncefact:data:standard:QualifiedDataType:100"
     XSI = "http://www.w3.org/2001/XMLSchema-instance"
 
+    XRECHNUNG_BUSINESS_PROCESS = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
+
     def initialize(@invoice : Invoice)
     end
 
@@ -30,6 +32,12 @@ module Zugpferd
 
     private def emit_exchanged_document_context(xml : XML::Builder)
       xml.element("rsm:ExchangedDocumentContext") do
+        # XRechnung requires the business process (BT-23)
+        if @invoice.profile.xrechnung?
+          xml.element("ram:BusinessProcessSpecifiedDocumentContextParameter") do
+            xml.element("ram:ID") { xml.text XRECHNUNG_BUSINESS_PROCESS }
+          end
+        end
         xml.element("ram:GuidelineSpecifiedDocumentContextParameter") do
           xml.element("ram:ID") { xml.text @invoice.profile.guideline_id }
         end
@@ -44,9 +52,12 @@ module Zugpferd
         xml.element("ram:ID") { xml.text doc.id }
         xml.element("ram:TypeCode") { xml.text doc.type_code }
         xml.element("ram:IssueDateTime") { udt_date(xml, doc.issue_date) }
-        doc.notes.each do |note|
-          xml.element("ram:IncludedNote") do
-            xml.element("ram:Content") { xml.text note }
+        # not part of the MINIMUM XSD
+        if @invoice.profile.at_least?(Profile::BASIC_WL)
+          doc.notes.each do |note|
+            xml.element("ram:IncludedNote") do
+              xml.element("ram:Content") { xml.text note }
+            end
           end
         end
       end
@@ -78,21 +89,23 @@ module Zugpferd
           end
 
           xml.element("ram:SpecifiedTradeProduct") do
-            ram_text(xml, "ram:SellerAssignedID", item.seller_assigned_id)
-            ram_text(xml, "ram:BuyerAssignedID", item.buyer_assigned_id)
+            # BASIC XSD only allows the name
+            comfort = @invoice.profile.at_least?(Profile::EN16931)
+            ram_text(xml, "ram:SellerAssignedID", item.seller_assigned_id) if comfort
+            ram_text(xml, "ram:BuyerAssignedID", item.buyer_assigned_id) if comfort
             xml.element("ram:Name") { xml.text item.name }
-            ram_text(xml, "ram:Description", item.description)
+            ram_text(xml, "ram:Description", item.description) if comfort
           end
 
           xml.element("ram:SpecifiedLineTradeAgreement") do
             if item.gross_price || !item.allowance_charges.empty?
               xml.element("ram:GrossPriceProductTradePrice") do
-                udt_amount(xml, "ram:ChargeAmount", item.gross_price || item.net_price)
+                udt_price(xml, "ram:ChargeAmount", item.gross_price || item.net_price)
                 item.allowance_charges.each { |allowance_charge| emit_line_allowance_charge(xml, allowance_charge) }
               end
             end
             xml.element("ram:NetPriceProductTradePrice") do
-              udt_amount(xml, "ram:ChargeAmount", item.net_price)
+              udt_price(xml, "ram:ChargeAmount", item.net_price)
             end
           end
 
@@ -133,7 +146,8 @@ module Zugpferd
             xml.element("ram:IssuerAssignedID") { xml.text por }
           end
         end
-        if cr = inv.contract_reference
+        # not part of the MINIMUM XSD
+        if (cr = inv.contract_reference) && inv.profile.at_least?(Profile::BASIC_WL)
           xml.element("ram:ContractReferencedDocument") do
             xml.element("ram:IssuerAssignedID") { xml.text cr }
           end
@@ -144,7 +158,8 @@ module Zugpferd
     # ameba:disable Metrics/CyclomaticComplexity
     private def emit_trade_party(xml : XML::Builder, element : String, party : TradeParty)
       xml.element(element) do
-        if gid = party.global_id
+        # not part of the MINIMUM XSD
+        if (gid = party.global_id) && @invoice.profile.at_least?(Profile::BASIC_WL)
           if scheme = party.global_id_scheme
             xml.element("ram:GlobalID", schemeID: scheme) { xml.text gid }
           else
@@ -155,9 +170,10 @@ module Zugpferd
 
         # CII XSD sequence varies by profile:
         #   MINIMUM:   Name → PostalTradeAddress? → SpecifiedTaxRegistration*
-        #   BASIC_WL+: Name → DefinedTradeContact? → PostalTradeAddress? →
+        #   BASIC_WL+: Name → PostalTradeAddress? →
         #              URIUniversalCommunication? → SpecifiedTaxRegistration*
-        if @invoice.profile.at_least?(Profile::BASIC_WL)
+        #   EN16931+:  DefinedTradeContact? after Name
+        if @invoice.profile.at_least?(Profile::EN16931)
           if party.contact_name || party.contact_phone || party.contact_email
             xml.element("ram:DefinedTradeContact") do
               ram_text(xml, "ram:PersonName", party.contact_name)
@@ -211,6 +227,9 @@ module Zugpferd
 
     private def emit_header_trade_delivery(xml : XML::Builder)
       xml.element("ram:ApplicableHeaderTradeDelivery") do
+        # empty in the MINIMUM XSD
+        next unless @invoice.profile.at_least?(Profile::BASIC_WL)
+
         if dd = @invoice.delivery_date
           xml.element("ram:ActualDeliverySupplyChainEvent") do
             xml.element("ram:OccurrenceDateTime") { udt_date(xml, dd) }
@@ -238,17 +257,21 @@ module Zugpferd
         xml.element("ram:InvoiceCurrencyCode") { xml.text s.currency_code }
 
         unless minimum
-          if s.payment_means_code || s.payee_iban || s.payee_bic || s.payee_name
+          # The XSDs of BASIC_WL and BASIC only allow the IBAN of the payee
+          comfort = @invoice.profile.at_least?(Profile::EN16931)
+          payee_bic = s.payee_bic if comfort
+          payee_name = s.payee_name if comfort
+          if s.payment_means_code || s.payee_iban || payee_bic || payee_name
             xml.element("ram:SpecifiedTradeSettlementPaymentMeans") do
               if code = s.payment_means_code
                 xml.element("ram:TypeCode") { xml.text code }
               end
-              if s.payee_iban || s.payee_bic || s.payee_name
+              if s.payee_iban || payee_bic || payee_name
                 xml.element("ram:PayeePartyCreditorFinancialAccount") do
                   ram_text(xml, "ram:IBANID", s.payee_iban)
-                  ram_text(xml, "ram:AccountName", s.payee_name)
+                  ram_text(xml, "ram:AccountName", payee_name)
                 end
-                if bic = s.payee_bic
+                if bic = payee_bic
                   xml.element("ram:PayeeSpecifiedCreditorFinancialInstitution") do
                     xml.element("ram:BICID") { xml.text bic }
                   end
@@ -313,9 +336,9 @@ module Zugpferd
         xml.element("ram:ChargeIndicator") do
           xml.element("udt:Indicator") { xml.text ac.charge?.to_s }
         end
+        udt_amount(xml, "ram:ActualAmount", ac.actual_amount)
         ram_text(xml, "ram:ReasonCode", ac.reason_code)
         ram_text(xml, "ram:Reason", ac.reason)
-        udt_amount(xml, "ram:ActualAmount", ac.actual_amount)
         xml.element("ram:CategoryTradeTax") do
           xml.element("ram:TypeCode") { xml.text "VAT" }
           xml.element("ram:CategoryCode") { xml.text ac.tax_category_code.to_s }
@@ -331,9 +354,9 @@ module Zugpferd
         xml.element("ram:ChargeIndicator") do
           xml.element("udt:Indicator") { xml.text ac.charge?.to_s }
         end
+        udt_price(xml, "ram:ActualAmount", ac.actual_amount)
         ram_text(xml, "ram:ReasonCode", ac.reason_code)
         ram_text(xml, "ram:Reason", ac.reason)
-        udt_amount(xml, "ram:ActualAmount", ac.actual_amount)
       end
     end
 
@@ -348,6 +371,10 @@ module Zugpferd
       xml.element("udt:DateTimeString", format: "102") do
         xml.text date.to_s("%Y%m%d")
       end
+    end
+
+    private def udt_price(xml : XML::Builder, element : String, price : MonetaryAmount) : Nil
+      xml.element(element) { xml.text Zugpferd.format_price(price) }
     end
 
     private def udt_amount(xml : XML::Builder, element : String, amount : MonetaryAmount) : Nil

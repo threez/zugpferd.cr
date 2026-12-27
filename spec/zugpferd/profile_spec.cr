@@ -32,6 +32,7 @@ describe Zugpferd::Profile do
       Zugpferd::Profile::MINIMUM.guideline_id.should eq("urn:factur-x.eu:1p0:minimum")
       Zugpferd::Profile::EN16931.guideline_id.should contain("en16931")
       Zugpferd::Profile::XRECHNUNG.guideline_id.should contain("xrechnung")
+      Zugpferd::Profile::XRECHNUNG.guideline_id.should end_with("#urn:xeinkauf.de:kosit:xrechnung_3.0")
     end
   end
 end

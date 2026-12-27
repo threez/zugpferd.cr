@@ -79,7 +79,8 @@ describe Zugpferd::Reader do
     end
 
     it "round-trips invoice notes" do
-      invoice = Zugpferd::Invoice.build(Zugpferd::Profile::MINIMUM) do |inv|
+      # the XSD of MINIMUM does not allow notes
+      invoice = Zugpferd::Invoice.build(Zugpferd::Profile::BASIC_WL) do |inv|
         inv.document = Zugpferd::ExchangedDocument.new(
           id: "NOTE-1", issue_date: Time.utc(2025, 3, 1),
           notes: ["First note", "Second note"])
@@ -296,5 +297,39 @@ describe Zugpferd::Reader do
         Zugpferd::Reader.parse_profile("urn:completely:unknown")
       end
     end
+  end
+
+  describe ".parse_profile with other versions" do
+    it "prefers the specific profile to the EN 16931 prefix" do
+      {
+        "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3" => Zugpferd::Profile::XRECHNUNG,
+        "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.1"      => Zugpferd::Profile::XRECHNUNG,
+        "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"             => Zugpferd::Profile::EXTENDED,
+        "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"                 => Zugpferd::Profile::BASIC,
+      }.each { |uri, profile| Zugpferd::Reader.parse_profile(uri).should eq(profile) }
+    end
+  end
+
+  describe "invalid content" do
+    xml = SpecHelper.minimal_invoice(Zugpferd::Profile::EN16931).to_xml
+    {
+      "GrandTotalAmount"          => xml.sub("119.00</ram:GrandTotalAmount>", "abc</ram:GrandTotalAmount>"),
+      "DuePayableAmount"          => xml.sub("119.00</ram:DuePayableAmount>", "1e999999999</ram:DuePayableAmount>"),
+      "BilledQuantity"            => xml.sub("1.0000</ram:BilledQuantity>", "</ram:BilledQuantity>"),
+      "LineID"                    => xml.sub("<ram:LineID>1<", "<ram:LineID>99999999999<"),
+      "IssueDateTime"             => xml.sub("20250115", "2025-99-99"),
+      "DueDateDateTime"           => xml.sub("20250214", "20250231"),
+      "XML document has no root"  => "no xml",
+      "The XML cannot be parsed:" => "",
+    }.each do |name, input|
+      it "raises ParseError: #{name}" do
+        expect_raises(Zugpferd::ParseError, name) { Zugpferd::Reader.from_xml(input) }
+      end
+    end
+  end
+
+  it "accepts 1 as ChargeIndicator" do
+    xml = SpecHelper.full_invoice(Zugpferd::Profile::EN16931).to_xml.gsub("<udt:Indicator>true<", "<udt:Indicator>1<")
+    Zugpferd::Reader.from_xml(xml).settlement.allowance_charges.map(&.charge?).should eq([false, true])
   end
 end
