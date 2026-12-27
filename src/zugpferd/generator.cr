@@ -313,9 +313,9 @@ module Zugpferd
         xml.element("ram:ChargeIndicator") do
           xml.element("udt:Indicator") { xml.text ac.charge?.to_s }
         end
+        udt_amount(xml, "ram:ActualAmount", ac.actual_amount)
         ram_text(xml, "ram:ReasonCode", ac.reason_code)
         ram_text(xml, "ram:Reason", ac.reason)
-        udt_amount(xml, "ram:ActualAmount", ac.actual_amount)
         xml.element("ram:CategoryTradeTax") do
           xml.element("ram:TypeCode") { xml.text "VAT" }
           xml.element("ram:CategoryCode") { xml.text ac.tax_category_code.to_s }
@@ -331,9 +331,9 @@ module Zugpferd
         xml.element("ram:ChargeIndicator") do
           xml.element("udt:Indicator") { xml.text ac.charge?.to_s }
         end
+        udt_price(xml, "ram:ActualAmount", ac.actual_amount)
         ram_text(xml, "ram:ReasonCode", ac.reason_code)
         ram_text(xml, "ram:Reason", ac.reason)
-        udt_price(xml, "ram:ActualAmount", ac.actual_amount)
       end
     end
 

@@ -167,4 +167,14 @@ describe Zugpferd::Generator do
       Zugpferd::Reader.from_xml(xml).line_items.first.line_total.should eq(BigDecimal.new("1234.5"))
     end
   end
+
+  it "emits the amount of an allowance or charge before its reason" do
+    xml = SpecHelper.full_invoice(Zugpferd::Profile::EXTENDED).to_xml
+    {"AppliedTradeAllowanceCharge", "SpecifiedTradeAllowanceCharge"}.each do |name|
+      XML.parse(xml).xpath_nodes("//*[local-name() = '#{name}']").each do |node|
+        names = node.children.select(&.element?).map(&.name)
+        (names & ["ActualAmount", "ReasonCode", "Reason"]).should eq(["ActualAmount", "ReasonCode", "Reason"] & names)
+      end
+    end
+  end
 end

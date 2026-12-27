@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   example for a price of `0.0125`.
 - Negative amounts were not rounded half away from zero (`-1.005` became
   `-1.00`).
+- Allowances and charges with a reason were invalid, because the reason was
+  written before the amount.
 
 ## [0.1.3] - 2026-10-11
 
