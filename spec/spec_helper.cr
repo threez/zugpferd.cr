@@ -84,4 +84,70 @@ module SpecHelper
       end
     end
   end
+
+  # Returns an invoice for the given profile that sets all optional fields.
+  def self.full_invoice(profile : Zugpferd::Profile) : Zugpferd::Invoice
+    s = Zugpferd::ApplicableTradeTax::CategoryCode::S
+    vat = BigDecimal.new("19")
+    allowance = Zugpferd::SpecifiedTradeAllowanceCharge.new(false, BigDecimal.new("10"), s,
+      reason: "Rabatt", reason_code: "95", tax_rate_percent: vat)
+    charge = Zugpferd::SpecifiedTradeAllowanceCharge.new(true, BigDecimal.new("5"), s,
+      reason: "Fracht", reason_code: "FC", tax_rate_percent: vat)
+
+    invoice = minimal_invoice(profile)
+    invoice.document = Zugpferd::ExchangedDocument.new(id: "INV-002", issue_date: Time.utc(2025, 1, 15),
+      notes: ["A <note> & more"], buyer_reference: "04011000-12345-34")
+    invoice.buyer_order_reference = "PO-1"
+    if profile.at_least?(Zugpferd::Profile::BASIC_WL)
+      invoice.contract_reference = "C-1"
+      invoice.despatch_advice_reference = "D-1"
+      invoice.delivery_date = Time.utc(2025, 1, 15)
+    end
+
+    {invoice.seller, invoice.buyer}.each_with_index do |party, i|
+      party.global_id = "4000001123452"
+      party.global_id_scheme = "0088"
+      party.contact_name = "Erika Mustermann"
+      party.contact_phone = "+49 30 123456"
+      party.contact_email = "erika@example.de"
+      i == 0 ? (invoice.seller = party) : (invoice.buyer = party)
+    end
+
+    # 1000 x 1.2345 - 10 + 5
+    invoice.settlement = Zugpferd::TradeSettlement.new(
+      currency_code: "EUR",
+      taxes: [Zugpferd::ApplicableTradeTax.new(BigDecimal.new("233.61"), BigDecimal.new("1229.50"), s, rate_applicable_percent: vat)],
+      line_total_amount: BigDecimal.new("1234.50"),
+      tax_basis_total_amount: BigDecimal.new("1229.50"),
+      tax_total_amount: BigDecimal.new("233.61"),
+      grand_total_amount: BigDecimal.new("1463.11"),
+      due_payable_amount: BigDecimal.new("1463.11"),
+      allowance_total_amount: BigDecimal.new("10"),
+      charge_total_amount: BigDecimal.new("5"),
+      allowance_charges: [allowance, charge],
+      payment_reference: "INV-002",
+      payment_means_code: "58",
+      payee_iban: "DE89370400440532013000",
+      payee_bic: "COBADEFFXXX",
+      payee_name: "Muster GmbH",
+      payment_terms_note: "30 days",
+      due_date: Time.utc(2025, 2, 14)
+    )
+
+    if profile.at_least?(Zugpferd::Profile::BASIC)
+      # only EXTENDED allows a reason at the price
+      reason = profile.extended? ? "Rabatt" : nil
+      invoice.line_items = [Zugpferd::SupplyChainTradeLineItem.new(1, "Screw", BigDecimal.new("1000"), "C62",
+        BigDecimal.new("1.2345"), s,
+        tax_rate_percent: vat,
+        description: "A small screw",
+        seller_assigned_id: "S-1",
+        buyer_assigned_id: "B-1",
+        note: "A line note",
+        gross_price: BigDecimal.new("1.5"),
+        allowance_charges: [Zugpferd::SpecifiedTradeAllowanceCharge.new(false, BigDecimal.new("0.2655"), s, reason: reason)]
+      )]
+    end
+    invoice
+  end
 end

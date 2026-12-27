@@ -87,12 +87,12 @@ module Zugpferd
           xml.element("ram:SpecifiedLineTradeAgreement") do
             if item.gross_price || !item.allowance_charges.empty?
               xml.element("ram:GrossPriceProductTradePrice") do
-                udt_amount(xml, "ram:ChargeAmount", item.gross_price || item.net_price)
+                udt_price(xml, "ram:ChargeAmount", item.gross_price || item.net_price)
                 item.allowance_charges.each { |allowance_charge| emit_line_allowance_charge(xml, allowance_charge) }
               end
             end
             xml.element("ram:NetPriceProductTradePrice") do
-              udt_amount(xml, "ram:ChargeAmount", item.net_price)
+              udt_price(xml, "ram:ChargeAmount", item.net_price)
             end
           end
 
@@ -333,7 +333,7 @@ module Zugpferd
         end
         ram_text(xml, "ram:ReasonCode", ac.reason_code)
         ram_text(xml, "ram:Reason", ac.reason)
-        udt_amount(xml, "ram:ActualAmount", ac.actual_amount)
+        udt_price(xml, "ram:ActualAmount", ac.actual_amount)
       end
     end
 
@@ -348,6 +348,10 @@ module Zugpferd
       xml.element("udt:DateTimeString", format: "102") do
         xml.text date.to_s("%Y%m%d")
       end
+    end
+
+    private def udt_price(xml : XML::Builder, element : String, price : MonetaryAmount) : Nil
+      xml.element(element) { xml.text Zugpferd.format_price(price) }
     end
 
     private def udt_amount(xml : XML::Builder, element : String, amount : MonetaryAmount) : Nil

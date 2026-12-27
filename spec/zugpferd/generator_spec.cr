@@ -140,4 +140,31 @@ describe Zugpferd::Generator do
       xml_str.should contain("Discount")
     end
   end
+
+  describe "amounts" do
+    it "does not group digits" do
+      Zugpferd.format_amount(BigDecimal.new("1234567.8")).should eq("1234567.80")
+      Zugpferd.format_amount(BigDecimal.new("1000"), 4).should eq("1000.0000")
+
+      xml = SpecHelper.full_invoice(Zugpferd::Profile::EN16931).to_xml
+      xml.should contain("<ram:GrandTotalAmount>1463.11</ram:GrandTotalAmount>")
+      xml.should contain(">1000.0000</ram:BilledQuantity>")
+    end
+
+    it "rounds half away from zero" do
+      Zugpferd.format_amount(BigDecimal.new("1.005")).should eq("1.01")
+      Zugpferd.format_amount(BigDecimal.new("1.015")).should eq("1.02")
+      Zugpferd.format_amount(BigDecimal.new("-1.005")).should eq("-1.01")
+      Zugpferd.format_amount(BigDecimal.new("-0.001")).should eq("0.00")
+    end
+
+    it "keeps the decimals of unit prices" do
+      invoice = SpecHelper.full_invoice(Zugpferd::Profile::EN16931)
+      xml = invoice.to_xml
+      xml.should contain("<ram:ChargeAmount>1.2345</ram:ChargeAmount>")
+      xml.should contain("<ram:ChargeAmount>1.50</ram:ChargeAmount>")
+      xml.should contain("<ram:ActualAmount>0.2655</ram:ActualAmount>")
+      Zugpferd::Reader.from_xml(xml).line_items.first.line_total.should eq(BigDecimal.new("1234.5"))
+    end
+  end
 end
