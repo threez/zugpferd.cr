@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Time::Format::Error` or `XML::Error` for invalid input instead of
   `ParseError`.
 - `Reader` took a charge whose `ChargeIndicator` is `1` for an allowance.
+- `PdfEmbed.create` always wrote the conformance level `EN 16931` to the metadata
+  of the PDF, also for invoices with another profile.
 
 ## [0.1.3] - 2026-10-11
 
