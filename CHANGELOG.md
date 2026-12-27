@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (BT-23) was missing.
 - `Reader` took invoices of other versions of XRechnung and EXTENDED for
   `EN16931`.
+- `Reader` raised `ArgumentError`, `InvalidBigDecimalException`,
+  `Time::Format::Error` or `XML::Error` for invalid input instead of
+  `ParseError`.
+- `Reader` took a charge whose `ChargeIndicator` is `1` for an allowance.
 
 ## [0.1.3] - 2026-10-11
 

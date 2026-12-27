@@ -309,4 +309,27 @@ describe Zugpferd::Reader do
       }.each { |uri, profile| Zugpferd::Reader.parse_profile(uri).should eq(profile) }
     end
   end
+
+  describe "invalid content" do
+    xml = SpecHelper.minimal_invoice(Zugpferd::Profile::EN16931).to_xml
+    {
+      "GrandTotalAmount"          => xml.sub("119.00</ram:GrandTotalAmount>", "abc</ram:GrandTotalAmount>"),
+      "DuePayableAmount"          => xml.sub("119.00</ram:DuePayableAmount>", "1e999999999</ram:DuePayableAmount>"),
+      "BilledQuantity"            => xml.sub("1.0000</ram:BilledQuantity>", "</ram:BilledQuantity>"),
+      "LineID"                    => xml.sub("<ram:LineID>1<", "<ram:LineID>99999999999<"),
+      "IssueDateTime"             => xml.sub("20250115", "2025-99-99"),
+      "DueDateDateTime"           => xml.sub("20250214", "20250231"),
+      "XML document has no root"  => "no xml",
+      "The XML cannot be parsed:" => "",
+    }.each do |name, input|
+      it "raises ParseError: #{name}" do
+        expect_raises(Zugpferd::ParseError, name) { Zugpferd::Reader.from_xml(input) }
+      end
+    end
+  end
+
+  it "accepts 1 as ChargeIndicator" do
+    xml = SpecHelper.full_invoice(Zugpferd::Profile::EN16931).to_xml.gsub("<udt:Indicator>true<", "<udt:Indicator>1<")
+    Zugpferd::Reader.from_xml(xml).settlement.allowance_charges.map(&.charge?).should eq([false, true])
+  end
 end
