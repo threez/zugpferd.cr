@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Reader` took a charge whose `ChargeIndicator` is `1` for an allowance.
 - `PdfEmbed.create` always wrote the conformance level `EN 16931` to the metadata
   of the PDF, also for invoices with another profile.
+- The installation instructions in the README named another repository and a
+  version of `hpdf` that is too old, and an example did not compile.
 
 ## [0.1.3] - 2026-10-11
 

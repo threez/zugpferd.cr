@@ -11,6 +11,7 @@ Generates UN/CEFACT CII XML, validates against EN 16931 business rules, parses C
 - **BASIC** — `urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic`
 - **EN16931 (Comfort)** — `urn:cen.eu:en16931:2017`
 - **EXTENDED** — `urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended`
+- **XRECHNUNG** — `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`
 
 ## Installation
 
@@ -19,7 +20,7 @@ Add to your `shard.yml`:
 ```yaml
 dependencies:
   zugpferd:
-    github: zugpferd/zugpferd.cr
+    github: threez/zugpferd.cr
 ```
 
 Then run `shards install`.
@@ -31,10 +32,10 @@ PDF embedding requires [libharu](http://libharu.org/) (system package) and the `
 ```yaml
 dependencies:
   zugpferd:
-    github: zugpferd/zugpferd.cr
+    github: threez/zugpferd.cr
   hpdf:
     github: threez/hpdf.cr
-    version: ~> 0.9.10
+    version: ~> 1.0
 ```
 
 Then opt in with a separate require:
@@ -154,7 +155,7 @@ end
 ```crystal
 begin
   Zugpferd::Validator.new(invoice).validate!
-rescue Zugpferd::ValidationError => e
+rescue e : Zugpferd::ValidationError
   e.violations.each { |v| puts v }
 end
 ```
